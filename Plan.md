@@ -387,3 +387,66 @@ Langkah Berikutnya (konfirmasi cepat)
 - Utama Gemini; fallback OpenAI/Anthropic
 - Endpoint awal hanya plan/sessions/respond; siap /v1/validate bila UI membutuhkannya
 - YAML sebagai format utama kontrak; hanya menambah file schema/kontrak & UI sidebar (tidak menyentuh agent core)
+
+
+
+
+
+🎯 NEXT STEPS - Mencapai 99% Coverage:
+PRIORITAS:
+
+Phase 3: LLM Layer Testing (target: 95%+ coverage)
+
+agent/llm/orchestrator.py - Core orchestration logic
+agent/llm/llm_client.py - API client mocking
+agent/llm/yaml_parser.py - YAML action parsing
+agent/llm/prompt_builder.py - Prompt construction
+Phase 4: API Layer Enhancement (target: 90%+ coverage)
+
+agent/api/main.py - FastAPI app initialization
+agent/api/routes.py - Endpoint logic & validation
+agent/api/middleware.py - Request/response processing
+Error handling edge cases
+Phase 5: Utils & Schemas (target: 100% coverage)
+
+agent/schemas/*.py - Pydantic models validation
+agent/utils/*.py - Helper functions
+agent/config.py - Configuration loading
+Phase 6: Integration Tests
+
+End-to-end workflow testing
+Concurrent request handling
+Error propagation across layers
+
+Apakah saya boleh menghapus test files yang duplicate/broken?
+
+test_backends_comprehensive.py
+test_backends_fixed.py
+test_coverage_boost_99.py
+test_99_percent_coverage.py
+test_comprehensive_api_coverage.py
+test_llm_comprehensive.py (fix import dulu)
+test_middleware_comprehensive.py (fix import dulu)
+test_schemas_comprehensive.py (fix import dulu)
+test_security.py (fix import dulu)
+test_utils.py (fix import dulu)
+Standar Testing yang akan saya terapkan:
+
+100% mock external dependencies (API calls, file I/O)
+Granular unit tests - 1 test per method/scenario
+Edge case coverage - error, timeout, malformed data
+Integration tests - end-to-end workflows
+Performance tests - concurrent, stress
+Security tests - injection, validation
+Modularitas:
+
+Max 200-300 lines per test file
+Jika lebih, split menjadi multiple files
+Clear naming: test_<module>_<category>.py
+Coverage Threshold:
+
+Minimum: 99% per module
+Target: 99%+ overall
+No dead code
+No redundant tests
+Apakah Anda setuju dengan rencana ini? Haruskah saya lanjut eksekusi? 🚀

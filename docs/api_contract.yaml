@@ -1,0 +1,166 @@
+api:
+  version: "1.0"
+  basePath: "/v1"
+  endpoints:
+    - name: plan
+      method: POST
+      path: /v1/plan
+      request: PlanRequest
+      response: PlanResponse
+    - name: getSession
+      method: GET
+      path: /v1/sessions/{id}
+      response: SessionResponse
+    - name: respond
+      method: POST
+      path: /v1/respond
+      request: RespondRequest
+      response: SessionResponse
+
+security:
+  scheme: api_key | hmac_signature
+  headers:
+    - X-Api-Key
+    - X-Signature   # HMAC-SHA256 over (timestamp + body)
+    - X-Timestamp   # epoch ms
+  https: required
+  rateLimit:
+    unit: minute
+    limit: 60
+  cors:
+    originAllowlist:
+      - apps-script-server  # calls via UrlFetchApp
+    browserCORS: disabled   # prefer server-to-server from Apps Script
+
+statuses: [pending, processing, needs_clarification, completed, failed, cancelled, timeout]
+errorCodes: [INVALID_INPUT, RATE_LIMIT, LLM_ERROR, PLAN_EMPTY, ACTION_UNSUPPORTED, SAFETY_BLOCK]
+
+models:
+  PlanRequest:
+    type: object
+    required: [instruction, spreadsheetId]
+    properties:
+      instruction: { type: string }
+      spreadsheetId: { type: string }
+      sheetContext: { type: object, nullable: true, description: "Optional context extracted by Apps Script" }
+      locale: { type: string, nullable: true }
+      timezone: { type: string, nullable: true }
+      userIdHash: { type: string, nullable: true }
+  PlanResponse:
+    type: object
+    required: [sessionId, status]
+    properties:
+      sessionId: { type: string }
+      status: { type: string, enumRef: statuses }
+      message: { type: string, nullable: true }
+  SessionResponse:
+    type: object
+    required: [sessionId, status]
+    properties:
+      sessionId: { type: string }
+      status: { type: string, enumRef: statuses }
+      messages:
+        type: array
+        items:
+          type: object
+          properties:
+            role: { type: string, enum: [system, user, assistant] }
+            content: { type: string }
+      actions: { $ref: "#/models/ActionPackage" }
+      clarificationQuestion: { type: string, nullable: true }
+      error:
+        type: object
+        properties:
+          code: { type: string, enumRef: errorCodes }
+          message: { type: string }
+  RespondRequest:
+    type: object
+    required: [sessionId, answer]
+    properties:
+      sessionId: { type: string }
+      answer: { type: string }
+
+  Action:
+    type: object
+    required: [id, name, args]
+    properties:
+      id: { type: string }
+      name: { type: string, description: "Write|CreateSheet|DeleteRange|Sort|Filter|..." }
+      args: { type: object }
+      deps:
+        type: array
+        items: { type: string }
+  ActionPackage:
+    type: object
+    required: [version, schemaVersion, actions]
+    properties:
+      version: { type: string, enum: ["1.0"] }
+      schemaVersion: { type: string, enum: ["1.0"] }
+      actions:
+        type: array
+        items: { $ref: "#/models/Action" }
+      notes: { type: string, nullable: true }
+      safety:
+        type: object
+        properties:
+          requiresConfirmation: { type: boolean }
+          potentialDestructiveOps:
+            type: array
+            items: { type: string }
+
+llm:
+  primary:
+    provider: google
+    model: gemini-1.5-pro
+    apiKeyEnv: GEMINI_API_KEY
+  fallbacks:
+    - provider: openai
+      model: gpt-4o-mini
+      apiKeyEnv: OPENAI_API_KEY
+    - provider: anthropic
+      model: claude-3-haiku
+      apiKeyEnv: ANTHROPIC_API_KEY
+  routing:
+    strategy: primary_with_fallback
+    healthCheckIntervalSec: 60
+
+backend:
+  selector: plan_only | google | excel
+  default: plan_only
+  google:
+    useBatchUpdate: true
+  excel:
+    adapter: xlwings
+
+observability:
+  logging:
+    level: info
+    fields: [requestId, sessionId, userIdHash]
+  metrics: [plan_latency_ms, actions_count, clarification_rate, fail_rate]
+  tracing:
+    enabled: true
+    header: X-Trace-Id
+
+examples:
+  planRequest:
+    instruction: "Buat sheet baru 'Ringkasan', salin header dari Sheet1, dan total kolom C."
+    spreadsheetId: "1abcDEF..."
+    locale: "id-ID"
+    timezone: "Asia/Jakarta"
+  sessionCompleted:
+    sessionId: "sess_123"
+    status: completed
+    actions:
+      version: "1.0"
+      schemaVersion: "1.0"
+      actions:
+        - id: "a1"
+          name: "CreateSheet"
+          args: { title: "Ringkasan", index: 1 }
+        - id: "a2"
+          name: "Write"
+          args: { range: "Ringkasan!A1:C1", values: [["A","B","Total"]] }
+          deps: ["a1"]
+      safety:
+        requiresConfirmation: true
+        potentialDestructiveOps: []

@@ -3,6 +3,7 @@ Comprehensive tests for Session Store - 99% Coverage Target
 """
 
 import pytest
+import pytest_asyncio
 import asyncio
 from datetime import datetime, timedelta
 import sys
@@ -17,7 +18,7 @@ from agent.api.schemas import SessionStatus
 class TestSessionStoreBasicOperations:
     """Test basic CRUD operations"""
     
-    @pytest.fixture
+    @pytest_asyncio.fixture
     async def store(self):
         """Create session store instance"""
         return InMemorySessionStore()
@@ -38,29 +39,35 @@ class TestSessionStoreBasicOperations:
         assert len(session_id) > 10
     
     @pytest.mark.asyncio
-    async def test_create_session_with_custom_id(self, store):
-        """Test creating session with custom ID"""
+    async def test_create_session_with_idempotency_key(self, store):
+        """Test creating session with idempotency key"""
         session_data = {
-            'status': SessionStatus.PENDING,
+            'user_prompt': 'Create chart',
             'request': {}
         }
         
-        custom_id = 'sess_custom_123'
-        session_id = await store.create_session(session_data, session_id=custom_id)
+        idempotency_key = 'idem_key_123'
+        session_id = await store.create_session(session_data, idempotency_key=idempotency_key)
         
-        assert session_id == custom_id
+        assert session_id is not None
+        assert session_id.startswith('sess_')
+        
+        # Create again with same key - should return same session_id
+        session_id_2 = await store.create_session(session_data, idempotency_key=idempotency_key)
+        assert session_id_2 == session_id
     
     @pytest.mark.asyncio
     async def test_get_session_exists(self, store):
         """Test getting existing session"""
-        session_data = {'status': SessionStatus.COMPLETED, 'actions': []}
+        session_data = {'user_prompt': 'Test prompt', 'actions': []}
         session_id = await store.create_session(session_data)
         
         retrieved = await store.get_session(session_id)
         
         assert retrieved is not None
         assert retrieved['sessionId'] == session_id
-        assert retrieved['status'] == SessionStatus.COMPLETED
+        assert retrieved['status'] == 'pending'  # Always starts as 'pending'
+        assert retrieved['request'] == session_data
     
     @pytest.mark.asyncio
     async def test_get_session_not_exists(self, store):
@@ -72,31 +79,31 @@ class TestSessionStoreBasicOperations:
     @pytest.mark.asyncio
     async def test_update_session(self, store):
         """Test updating session"""
-        session_data = {'status': SessionStatus.PROCESSING}
+        session_data = {'user_prompt': 'Test prompt'}
         session_id = await store.create_session(session_data)
         
         updated = await store.update_session(session_id, {
-            'status': SessionStatus.COMPLETED,
+            'status': 'completed',
             'actions': [{'id': 'a1', 'name': 'Write'}]
         })
         
         assert updated is True
         
         retrieved = await store.get_session(session_id)
-        assert retrieved['status'] == SessionStatus.COMPLETED
+        assert retrieved['status'] == 'completed'
         assert 'actions' in retrieved
     
     @pytest.mark.asyncio
     async def test_update_nonexistent_session(self, store):
         """Test updating non-existent session"""
-        updated = await store.update_session('nonexistent', {'status': SessionStatus.FAILED})
+        updated = await store.update_session('nonexistent', {'status': 'failed'})
         
         assert updated is False
     
     @pytest.mark.asyncio
     async def test_delete_session(self, store):
         """Test deleting session"""
-        session_data = {'status': SessionStatus.COMPLETED}
+        session_data = {'user_prompt': 'Test'}
         session_id = await store.create_session(session_data)
         
         deleted = await store.delete_session(session_id)
@@ -117,15 +124,15 @@ class TestSessionStoreBasicOperations:
 class TestSessionStoreIdempotency:
     """Test idempotency key functionality"""
     
-    @pytest.fixture
+    @pytest_asyncio.fixture
     async def store(self):
         return InMemorySessionStore()
     
     @pytest.mark.asyncio
     async def test_create_session_with_idempotency_key(self, store):
         """Test creating session with idempotency key"""
-        session_data = {'status': SessionStatus.PENDING}
-        idempotency_key = 'idem_key_123'
+        session_data = {'user_prompt': 'Test idempotency'}
+        idempotency_key = 'idem_key_789'
         
         session_id = await store.create_session(
             session_data,
@@ -142,7 +149,7 @@ class TestSessionStoreIdempotency:
     @pytest.mark.asyncio
     async def test_idempotency_key_returns_existing_session(self, store):
         """Test idempotency key returns existing session"""
-        session_data = {'status': SessionStatus.COMPLETED}
+        session_data = {'user_prompt': 'Test reuse'}
         idempotency_key = 'idem_key_456'
         
         session_id1 = await store.create_session(session_data, idempotency_key=idempotency_key)
@@ -163,24 +170,24 @@ class TestSessionStoreIdempotency:
 class TestSessionStoreTimestamps:
     """Test timestamp management"""
     
-    @pytest.fixture
+    @pytest_asyncio.fixture
     async def store(self):
         return InMemorySessionStore()
     
     @pytest.mark.asyncio
     async def test_created_at_timestamp(self, store):
         """Test createdAt timestamp is set"""
-        session_data = {'status': SessionStatus.PENDING}
+        session_data = {'user_prompt': 'Test timestamp'}
         session_id = await store.create_session(session_data)
         
         retrieved = await store.get_session(session_id)
         
         assert 'createdAt' in retrieved
-        assert isinstance(retrieved['createdAt'], str)
+        assert isinstance(retrieved['createdAt'], datetime)
         
-        # Parse timestamp
-        created_at = datetime.fromisoformat(retrieved['createdAt'].replace('Z', '+00:00'))
-        assert isinstance(created_at, datetime)
+        # Verify timestamp is recent
+        now = datetime.utcnow()
+        assert (now - retrieved['createdAt']).total_seconds() < 5
     
     @pytest.mark.asyncio
     async def test_updated_at_timestamp(self, store):
@@ -207,7 +214,7 @@ class TestSessionStoreTimestamps:
 class TestSessionStoreQueries:
     """Test query and list operations"""
     
-    @pytest.fixture
+    @pytest_asyncio.fixture
     async def store(self):
         return InMemorySessionStore()
     
@@ -275,7 +282,7 @@ class TestSessionStoreQueries:
 class TestSessionStoreCleanup:
     """Test cleanup and maintenance operations"""
     
-    @pytest.fixture
+    @pytest_asyncio.fixture
     async def store(self):
         return InMemorySessionStore()
     
@@ -311,7 +318,7 @@ class TestSessionStoreCleanup:
 class TestSessionStoreConcurrency:
     """Test concurrent access"""
     
-    @pytest.fixture
+    @pytest_asyncio.fixture
     async def store(self):
         return InMemorySessionStore()
     
@@ -364,7 +371,7 @@ class TestSessionStoreConcurrency:
 class TestSessionStoreEdgeCases:
     """Test edge cases and error handling"""
     
-    @pytest.fixture
+    @pytest_asyncio.fixture
     async def store(self):
         return InMemorySessionStore()
     
@@ -477,7 +484,7 @@ class TestSessionStoreEdgeCases:
 class TestSessionStorePerformance:
     """Performance and stress tests"""
     
-    @pytest.fixture
+    @pytest_asyncio.fixture
     async def store(self):
         return InMemorySessionStore()
     

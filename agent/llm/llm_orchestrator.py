@@ -341,8 +341,14 @@ class LLMOrchestrator:
     
     def get_stats(self) -> Dict[str, Any]:
         """Get orchestrator statistics"""
+        # Calculate success rate
+        total = self.stats.get('total_requests', 0)
+        successful = self.stats.get('successful_requests', 0)
+        success_rate = (successful / total * 100) if total > 0 else 0.0
+        
         stats = {
             **self.stats,
+            'success_rate': round(success_rate, 2),
             'providers': {}
         }
         

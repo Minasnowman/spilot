@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SheetCopilot Assistant</title>
+  
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Google Sans', 'Roboto', Arial, sans-serif;
+      background-color: #f8f9fa;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    
+    #header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 16px;
+      text-align: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    #header h2 {
+      font-size: 18px;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+    
+    #header p {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+    
+    #chat-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    
+    .message {
+      padding: 12px 16px;
+      border-radius: 12px;
+      max-width: 85%;
+      word-wrap: break-word;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+      animation: fadeIn 0.3s ease-in;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .message.user {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      align-self: flex-end;
+      margin-left: auto;
+    }
+    
+    .message.assistant {
+      background: white;
+      color: #333;
+      align-self: flex-start;
+      border: 1px solid #e0e0e0;
+    }
+    
+    .message.system {
+      background: #fff3cd;
+      color: #856404;
+      align-self: center;
+      font-size: 13px;
+      text-align: center;
+      max-width: 100%;
+    }
+    
+    .message.error {
+      background: #f8d7da;
+      color: #721c24;
+      align-self: center;
+      border: 1px solid #f5c6cb;
+    }
+    
+    .message-time {
+      font-size: 10px;
+      opacity: 0.7;
+      margin-top: 4px;
+    }
+    
+    .action-preview {
+      background: #f0f0f0;
+      padding: 8px;
+      border-radius: 6px;
+      margin-top: 8px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    
+    #input-container {
+      padding: 16px;
+      background: white;
+      border-top: 1px solid #e0e0e0;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    
+    #user-input {
+      flex: 1;
+      padding: 12px;
+      border: 2px solid #e0e0e0;
+      border-radius: 24px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.3s;
+    }
+    
+    #user-input:focus {
+      border-color: #667eea;
+    }
+    
+    #send-btn {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 24px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    
+    #send-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+    }
+    
+    #send-btn:active {
+      transform: translateY(0);
+    }
+    
+    #send-btn:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: none;
+    }
+    
+    .loading {
+      display: flex;
+      gap: 4px;
+      padding: 8px;
+    }
+    
+    .loading span {
+      width: 8px;
+      height: 8px;
+      background: #667eea;
+      border-radius: 50%;
+      animation: bounce 1.4s infinite ease-in-out;
+    }
+    
+    .loading span:nth-child(1) { animation-delay: -0.32s; }
+    .loading span:nth-child(2) { animation-delay: -0.16s; }
+    
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0); }
+      40% { transform: scale(1); }
+    }
+    
+    .confirm-btn {
+      background: #28a745;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-top: 8px;
+      margin-right: 8px;
+    }
+    
+    .cancel-btn {
+      background: #dc3545;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    
+    ::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+    
+    ::-webkit-scrollbar-thumb {
+      background: #888;
+      border-radius: 3px;
+    }
+    
+    ::-webkit-scrollbar-thumb:hover {
+      background: #555;
+    }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h2>🤖 SheetCopilot</h2>
+    <p>AI Assistant for Google Sheets</p>
+  </div>
+  
+  <div id="chat-container">
+    <div class="message system">
+      Welcome! I'm your SheetCopilot assistant. Tell me what you want to do with your spreadsheet.
+    </div>
+  </div>
+  
+  <div id="input-container">
+    <input 
+      type="text" 
+      id="user-input" 
+      placeholder="Type your instruction here..."
+      autocomplete="off"
+    />
+    <button id="send-btn">Send</button>
+  </div>
+  
+  <script>
+    // ========== STATE MANAGEMENT ==========
+    let currentSessionId = null;
+    let isProcessing = false;
+    let pendingActionPackage = null;
+    
+    // ========== DOM REFERENCES ==========
+    const chatContainer = document.getElementById('chat-container');
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    
+    // ========== EVENT LISTENERS ==========
+    sendBtn.addEventListener('click', handleSend);
+    userInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter' && !isProcessing) {
+        handleSend();
+      }
+    });
+    
+    // ========== MAIN HANDLERS ==========
+    async function handleSend() {
+      const instruction = userInput.value.trim();
+      if (!instruction || isProcessing) return;
+      
+      // Add user message
+      addMessage('user', instruction);
+      userInput.value = '';
+      setProcessing(true);
+      
+      try {
+        // Show loading
+        const loadingId = addMessage('assistant', '<div class="loading"><span></span><span></span><span></span></div>');
+        
+        // Call backend planner
+        google.script.run
+          .withSuccessHandler(response => handlePlanResponse(response, loadingId))
+          .withFailureHandler(error => handleError(error, loadingId))
+          .planInstruction(instruction);
+          
+      } catch (error) {
+        addMessage('error', 'Failed to send instruction: ' + error.message);
+        setProcessing(false);
+      }
+    }
+    
+    function handlePlanResponse(response, loadingId) {
+      removeMessage(loadingId);
+      
+      if (response.error) {
+        addMessage('error', response.error);
+        setProcessing(false);
+        return;
+      }
+      
+      if (response.status === 'completed' && response.actions) {
+        // Actions ready immediately
+        showActionPreview(response.actions);
+      } else if (response.sessionId) {
+        // Poll for results
+        currentSessionId = response.sessionId;
+        addMessage('system', 'Processing your request...');
+        pollSession(response.sessionId);
+      }
+    }
+    
+    function pollSession(sessionId) {
+      google.script.run
+        .withSuccessHandler(handleSessionPoll)
+        .withFailureHandler(handleError)
+        .pollSession(sessionId);
+    }
+    
+    function handleSessionPoll(response) {
+      if (response.status === 'completed' && response.actions) {
+        showActionPreview(response.actions);
+        setProcessing(false);
+      } else if (response.status === 'needs_clarification') {
+        addMessage('assistant', response.clarificationQuestion);
+        setProcessing(false);
+      } else if (response.status === 'failed') {
+        addMessage('error', 'Processing failed: ' + response.error.message);
+        setProcessing(false);
+      } else {
+        // Still processing, poll again
+        setTimeout(() => pollSession(currentSessionId), 2000);
+      }
+    }
+    
+    function showActionPreview(actionPackage) {
+      pendingActionPackage = actionPackage;
+      
+      const actionsText = actionPackage.actions
+        .map(a => `${a.name}(${JSON.stringify(a.args).substring(0, 50)}...)`)
+        .join('\n');
+      
+      const preview = `
+        <strong>Ready to execute ${actionPackage.actions.length} actions:</strong>
+        <div class="action-preview">${actionsText}</div>
+        <button class="confirm-btn" onclick="executeActions()">✓ Execute</button>
+        <button class="cancel-btn" onclick="cancelActions()">✗ Cancel</button>
+      `;
+      
+      addMessage('assistant', preview);
+    }
+    
+    function executeActions() {
+      if (!pendingActionPackage) return;
+      
+      setProcessing(true);
+      addMessage('system', 'Executing actions...');
+      
+      google.script.run
+        .withSuccessHandler(handleExecutionResult)
+        .withFailureHandler(handleError)
+        .executeActions(pendingActionPackage);
+    }
+    
+    function cancelActions() {
+      pendingActionPackage = null;
+      addMessage('system', 'Actions cancelled');
+      setProcessing(false);
+    }
+    
+    function handleExecutionResult(result) {
+      if (result.success) {
+        addMessage('assistant', `✅ Successfully executed ${result.totalActions} actions!`);
+      } else {
+        addMessage('error', '❌ Execution failed: ' + result.error);
+      }
+      
+      pendingActionPackage = null;
+      setProcessing(false);
+    }
+    
+    function handleError(error, loadingId) {
+      if (loadingId) removeMessage(loadingId);
+      addMessage('error', 'Error: ' + error.message);
+      setProcessing(false);
+    }
+    
+    // ========== UI HELPERS ==========
+    function addMessage(type, content) {
+      const messageId = 'msg-' + Date.now();
+      const messageDiv = document.createElement('div');
+      messageDiv.className = `message ${type}`;
+      messageDiv.id = messageId;
+      messageDiv.innerHTML = content + 
+        (type !== 'system' ? `<div class="message-time">${new Date().toLocaleTimeString()}</div>` : '');
+      
+      chatContainer.appendChild(messageDiv);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      
+      return messageId;
+    }
+    
+    function removeMessage(messageId) {
+      const element = document.getElementById(messageId);
+      if (element) element.remove();
+    }
+    
+    function setProcessing(processing) {
+      isProcessing = processing;
+      sendBtn.disabled = processing;
+      userInput.disabled = processing;
+      sendBtn.textContent = processing ? 'Processing...' : 'Send';
+    }
+  </script>
+</body>
+</html>

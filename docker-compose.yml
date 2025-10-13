@@ -1,0 +1,65 @@
+# SheetCopilot - Docker Compose Configuration
+version: '3.8'
+
+services:
+  # Backend API Service
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sheetcopilot-api
+    ports:
+      - "8000:8000"
+    environment:
+      # LLM Configuration
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      
+      # Backend Configuration
+      - BACKEND_MODE=plan_only
+      - LOG_LEVEL=INFO
+      
+      # API Security
+      - API_KEY=${API_KEY:-dev_key_change_in_production}
+      - HMAC_SECRET=${HMAC_SECRET:-dev_secret_change_in_production}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-*}
+      
+      # Rate Limiting
+      - RATE_LIMIT_PER_MINUTE=${RATE_LIMIT_PER_MINUTE:-60}
+      
+    volumes:
+      # Mount config for hot reload in development
+      - ./agent:/app/agent:ro
+      - ./docs:/app/docs:ro
+    
+    restart: unless-stopped
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    
+    networks:
+      - sheetcopilot-network
+  
+  # Redis for session storage (Optional - for production scale)
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: sheetcopilot-redis
+  #   ports:
+  #     - "6379:6379"
+  #   volumes:
+  #     - redis-data:/data
+  #   restart: unless-stopped
+  #   networks:
+  #     - sheetcopilot-network
+
+networks:
+  sheetcopilot-network:
+    driver: bridge
+
+# volumes:
+#   redis-data:

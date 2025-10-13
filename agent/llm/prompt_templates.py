@@ -3,7 +3,7 @@ Prompt Templates - System prompts dan few-shot examples
 Optimized untuk Google Sheets operations planning
 """
 
-from typing import Dict, List, Any
+from typing import Dict, List, Any, Optional
 
 
 # ========== SYSTEM PROMPT ==========

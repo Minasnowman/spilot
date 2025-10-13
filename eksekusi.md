@@ -82,7 +82,7 @@ Membangun Google Sheets Add-on dengan UI sidebar yang memungkinkan user memberik
        "actions": [
          {
            "id": "action_1",
-           "name": "CreateChart",
+           "name": "create_chart",
            "args": {
              "range": "Sheet1!A1:C10",
              "chartType": "Column",
@@ -167,13 +167,13 @@ ActionPackage:
   schemaVersion: "1.0"
   actions:
     - id: "action_1"
-      name: "Write"              # Nama operation dari API_document.yaml
+      name: "write_range"        # snake_case per Python PEP 8
       args:
         range: "Sheet1!A1"
         value: "Hello World"
       deps: []                   # Dependency ke action ID lain
     - id: "action_2"
-      name: "SetFormat"
+      name: "set_format"
       args:
         range: "Sheet1!A1"
         bold: true
@@ -181,16 +181,16 @@ ActionPackage:
       deps: ["action_1"]         # Harus eksekusi setelah action_1
   safety:
     requiresConfirmation: true
-    potentialDestructiveOps: ["DeleteRange", "ClearSheet"]
+    potentialDestructiveOps: ["delete_range", "clear_range"]
 ```
 
-**44 Operations dari API_document.yaml:**
-- Data: Write, Read, CopyPaste, CutPaste, AutoFill, Delete
-- Sheet Management: CreateSheet, DeleteSheet, RenameSheet, SwitchSheet
-- Formatting: SetFormat, SetDataType, Merge, Freeze, SetBorder
-- Analysis: Sort, Filter, RemoveDuplicate, Find, Replace
-- Charts: CreateChart, SetChartType, AddTrendline, DeleteChart
-- PivotTables: CreatePivotTable, AddPivotField, SetPivotFilter
+**44 Operations dari API_document.yaml (snake_case):**
+- Data: write_range, read_range, copy_paste, cut_paste, auto_fill, delete_range
+- Sheet Management: create_sheet, delete_sheet, rename_sheet, switch_sheet
+- Formatting: set_format, set_data_type, merge_cells, freeze_panes, set_border
+- Analysis: sort_range, filter_range, remove_duplicate, find, replace
+- Charts: create_chart, set_chart_type, add_trendline, delete_chart
+- PivotTables: create_pivot_table, add_pivot_field, set_pivot_filter
 - dan lainnya...
 
 ---
@@ -211,7 +211,7 @@ Headers:
 
 ### **Safety Guardrails**
 1. **Destructive Operations**: Require confirmation
-   - DeleteSheet, ClearAll, ReplaceAll
+   - delete_sheet, clear_range, replace_all
 2. **Preview Mode**: Show actions sebelum execute
 3. **Undo Support**: Via Google Sheets revision history
 4. **Input Sanitization**: Validate semua user input
@@ -237,19 +237,19 @@ class PlanOnlyBackend(BaseBackend):
     def __init__(self, config: Dict[str, Any]):
         self.config = config
         
-    def Write(self, range: str, value: Any) -> Dict:
+    def write_range(self, range: str, value: Any) -> Dict:
         """Return YAML action, tidak eksekusi"""
         return {
             "id": self._generate_id(),
-            "name": "Write",
+            "name": "write_range",
             "args": {"range": range, "value": value}
         }
     
-    def CreateChart(self, range: str, chartType: str, **kwargs) -> Dict:
-        """Return YAML action untuk CreateChart"""
+    def create_chart(self, range: str, chartType: str, **kwargs) -> Dict:
+        """Return YAML action untuk create_chart"""
         return {
             "id": self._generate_id(),
-            "name": "CreateChart",
+            "name": "create_chart",
             "args": {"range": range, "chartType": chartType, **kwargs}
         }
     
@@ -315,7 +315,11 @@ class ActionExecutor {
    * Execute single action berdasarkan name
    */
   executeAction(action) {
-    const methodName = 'execute' + action.name; // e.g., "executeWrite"
+    // Convert snake_case to PascalCase: write_range → WriteRange → executeWriteRange
+    const pascalCase = action.name.split('_')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join('');
+    const methodName = 'execute' + pascalCase; // e.g., "executeWriteRange"
     
     if (typeof this[methodName] === 'function') {
       return this[methodName](action.args);
@@ -325,9 +329,9 @@ class ActionExecutor {
   }
   
   /**
-   * Execute Write action
+   * Execute write_range action
    */
-  executeWrite(args) {
+  executeWriteRange(args) {
     const sheet = this.spreadsheet.getSheetByName(this.extractSheetName(args.range));
     const range = sheet.getRange(this.extractA1Notation(args.range));
     range.setValue(args.value);
@@ -335,7 +339,7 @@ class ActionExecutor {
   }
   
   /**
-   * Execute CreateChart action
+   * Execute create_chart action
    */
   executeCreateChart(args) {
     const sheet = this.spreadsheet.getSheetByName(this.extractSheetName(args.range));
@@ -353,9 +357,9 @@ class ActionExecutor {
   }
   
   /**
-   * Execute Sort action
+   * Execute sort_range action
    */
-  executeSort(args) {
+  executeSortRange(args) {
     const sheet = this.spreadsheet.getSheetByName(this.extractSheetName(args.range));
     const range = sheet.getRange(this.extractA1Notation(args.range));
     const ascending = args.order !== 'descending';

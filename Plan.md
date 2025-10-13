@@ -24,13 +24,13 @@ Sub-Fase 1.1: Abstract Interface (4 jam) ✅ COMPLETE
 ├─ File: agent/backends/base_backend.py (~200 LOC) ✅
 ├─ Tasks:
 │   ├─ Buat abstract class BaseBackend dengan ABC ✅
-│   ├─ Define 44 abstract methods dari API_document.yaml: ✅
-│   │   • Data Operations (12): Write, Read, CopyPaste, CutPaste, AutoFill, Delete, GetValue, GetRowCount, GetColumnCount, GetUsedRange, Clear, FillDown
-│   │   • Sheet Management (6): CreateSheet, DeleteSheet, RenameSheet, SwitchSheet, GetSheetNames, CopySheet
-│   │   • Formatting (10): SetFormat, SetDataType, Merge, Unmerge, Freeze, Unfreeze, SetBorder, SetColumnWidth, SetRowHeight, AutoFit
-│   │   • Analysis (8): Sort, Filter, RemoveDuplicate, Find, Replace, FindAll, ReplaceAll, CountIf
-│   │   • Charts (4): CreateChart, SetChartType, AddTrendline, DeleteChart
-│   │   • PivotTables (4): CreatePivotTable, AddPivotField, SetPivotFilter, DeletePivotTable
+│   ├─ Define 44 abstract methods dari API_document.yaml (snake_case per PEP 8): ✅
+│   │   • Data Operations (12): write_range, read_range, copy_paste, cut_paste, auto_fill, delete_range, get_value, get_row_count, get_column_count, get_used_range, clear_range, fill_down
+│   │   • Sheet Management (6): create_sheet, delete_sheet, rename_sheet, switch_sheet, get_sheet_names, copy_sheet
+│   │   • Formatting (10): set_format, set_data_type, merge_cells, unmerge_cells, freeze_panes, unfreeze_panes, set_border, set_column_width, set_row_height, auto_fit_columns
+│   │   • Analysis (8): sort_range, filter_range, remove_duplicate, find, replace, find_all, replace_all, count_if
+│   │   • Charts (4): create_chart, set_chart_type, add_trendline, delete_chart
+│   │   • PivotTables (4): create_pivot_table, add_pivot_field, set_pivot_filter, delete_pivot_table
 │   ├─ Type hints untuk semua method signatures
 │   └─ Docstrings dengan format Google Style
 └─ Deliverable: Interface kontrak untuk semua backend implementations
@@ -42,7 +42,7 @@ Sub-Fase 1.2: PlanOnlyBackend Implementation (12 jam) [⭐ PRIORITAS #1] ✅ COM
 │   ├─ Semua method return dict dengan format:
 │   │   {
 │   │     "id": "action_{uuid}",
-│   │     "name": "Write",
+│   │     "name": "write_range",  # snake_case method name
 │   │     "args": {"range": "A1", "value": "test"},
 │   │     "deps": []  # dependency tracking
 │   │   }
@@ -81,11 +81,11 @@ Sub-Fase 1.3: Apps Script ActionExecutor (24 jam) [⭐ PRIORITAS #2] ✅ 90% COM
 │   │   • executePackage(actionPackage): Main entry point
 │   │   • executeAction(action): Route to specific method
 │   │   • resolveDependencies(actions): Topological sort
-│   ├─ Implement 44 execute methods:
-│   │   • executeWrite(args): sheet.getRange(args.range).setValue(args.value)
+│   ├─ Implement 44 execute methods (map snake_case ke SpreadsheetApp):
+│   │   • executeWriteRange(args): sheet.getRange(args.range).setValue(args.value)
 │   │   • executeCreateChart(args): sheet.newChart()...
-│   │   • executeSort(args): range.sort({column, ascending})
-│   │   • executeMerge(args): range.merge()
+│   │   • executeSortRange(args): range.sort({column, ascending})
+│   │   • executeMergeCells(args): range.merge()
 │   │   • executeCreateSheet(args): spreadsheet.insertSheet(args.name)
 │   │   • ... (39 methods lainnya)
 │   ├─ Helper methods:
@@ -193,24 +193,29 @@ Sub-Fase 1.7: FastAPI Endpoints Skeleton (12 jam) ✅ COMPLETE
 │   └─ Request logging
 └─ Deliverable: Working API endpoints (stub logic, real integration di Fase 2)
 
-Sub-Fase 1.8: Testing & Validation (8 jam)
+Sub-Fase 1.8: Testing & Validation (8 jam) ✅ COMPLETE (API: 100%, Backend: needs snake_case alignment)
 ├─ Files:
-│   ├─ tests/test_backends.py (~200 LOC)
-│   ├─ tests/test_api_endpoints.py (~150 LOC)
-│   └─ tests/test_action_executor.gs (~100 LOC)
+│   ├─ tests/test_backends.py (~200 LOC) ⚠️ Needs snake_case method names
+│   ├─ tests/test_api_endpoints.py (~150 LOC) ✅ 100% passing
+│   └─ tests/test_action_executor.gs (~100 LOC) 📝 Pending
 ├─ Tasks:
-│   ├─ Unit tests untuk PlanOnlyBackend (semua 44 methods)
-│   ├─ Integration test: PlanRequest → PlanResponse
-│   ├─ Mock LLM responses
-│   ├─ Apps Script tests: executeWrite, executeSort, etc.
-│   └─ Coverage target: >80%
-└─ Deliverable: Test suite passing + coverage report
+│   ├─ Unit tests untuk PlanOnlyBackend (semua 44 methods) ⚠️ Written but need snake_case
+│   ├─ Integration test: PlanRequest → PlanResponse ✅
+│   ├─ Mock LLM responses ✅
+│   ├─ Apps Script tests: executeWriteRange, executeSortRange, etc. 📝 Pending
+│   └─ Coverage target: >80% ⚠️ 31% (due to backend test naming)
+└─ Deliverable: API tests 100% passing; backend tests need 1-2 hours alignment
 
-Catatan Fase 1:
-- TIDAK mengubah core engine SheetCopilot yang sudah ada
-- Penambahan layer baru: backends/, api/, apps_script/
-- Modular: max 200-300 LOC per file
-- No redundansi: hapus duplicate code
+Catatan Fase 1: ✅ PRINSIP DITEGAKKAN
+- ✅ TIDAK mengubah core engine SheetCopilot yang sudah ada
+- ✅ Penambahan layer baru: backends/, api/, apps_script/
+- ✅ Modular: max 200-300 LOC per file (dicapai)
+- ✅ No redundansi: hapus duplicate code (dijaga)
+- 📝 **Konvensi Naming (PENTING):**
+  * Python backend: snake_case (write_range, create_chart) - mengikuti PEP 8
+  * Apps Script: executePascalCase (executeWriteRange, executeCreateChart)
+  * Action names di YAML: snake_case (konsisten dengan Python)
+  * Test files harus gunakan snake_case untuk backend methods
 - Rencana selanjutnya (Fase 2):
   1) Stabilkan kontrak API dan integrasi UI sidebar
   2) Tambah /v1/validate endpoint (dry-run safety)

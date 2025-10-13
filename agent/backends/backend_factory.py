@@ -6,7 +6,14 @@ Mendukung plan_only (default), google, dan excel backends
 from typing import Dict, Any, Optional
 from .base_backend import BaseBackend
 from .plan_only_backend import PlanOnlyBackend
-from .excel_backend import ExcelBackend
+
+# Optional import Excel backend (platform-specific)
+try:
+    from .excel_backend_clean import ExcelBackend
+    EXCEL_AVAILABLE = True
+except ImportError:
+    ExcelBackend = None
+    EXCEL_AVAILABLE = False
 
 
 class BackendFactory:
@@ -34,6 +41,8 @@ class BackendFactory:
             return PlanOnlyBackend(config)
         
         elif backend_type == 'excel':
+            if not EXCEL_AVAILABLE:
+                raise ImportError("Excel backend not available. Install xlwings and ensure running on Windows.")
             return ExcelBackend(config)
         
         elif backend_type == 'google':

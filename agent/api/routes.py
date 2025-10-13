@@ -70,7 +70,7 @@ async def create_plan(
         
         # Create session
         session_id = await session_store.create_session(
-            request_data=request.dict(),
+            request_data=request.model_dump(),
             idempotency_key=idempotency_key
         )
         

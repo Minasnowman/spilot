@@ -18,6 +18,8 @@ class SessionStatus(str, Enum):
     COMPLETED = "completed"
     NEEDS_CLARIFICATION = "needs_clarification"
     FAILED = "failed"
+    CANCELLED = "cancelled"
+    TIMEOUT = "timeout"
 
 
 class RiskLevel(str, Enum):

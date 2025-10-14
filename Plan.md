@@ -14,11 +14,23 @@ Arsitektur Tingkat-Tinggi
 - Backend Adapter: excel_backend | google_backend | plan_only (skip eksekusi; return actions)
 - Workflow Engine (YAML): template domain, validator, registry
 
-Fase 1: Fondasi Backend & Selector (Sprint 1-2, ~96 jam) ✅ 75% COMPLETE
+Fase 1: Fondasi Backend & Selector (Sprint 1-2, ~96 jam) ✅ 100% COMPLETE
 
 Tujuan: Membangun backend modular dengan 3 mode (plan_only, google, excel) dan Apps Script executor untuk pattern Pola B.
 
-📊 Status: SIAP TESTING - Pending Python 3.10+ upgrade
+📊 Status: ✅ COMPLETE - 103 tests passing (100 passed, 3 skipped)
+
+---
+
+Fase 2: LLM Integration & API Stabilization (Sprint 3-4, ~80 jam) ✅ 100% COMPLETE
+
+Tujuan: Integrasi multi-provider LLM dengan fallback, session persistence, dan observability.
+
+📊 Status: 
+- Sub-Fase 2.1 ✅ COMPLETE - LLM abstraction layer (109 tests passing)
+- Sub-Fase 2.2 ✅ COMPLETE - Session persistence (39 tests passing)
+- Sub-Fase 2.3 ✅ COMPLETE - Observability layer (104 tests passing)
+- Total: 252 tests passing (107 LLM + 2 integration + 39 session + 104 observability)
 
 Sub-Fase 1.1: Abstract Interface (4 jam) ✅ COMPLETE
 ├─ File: agent/backends/base_backend.py (~200 LOC) ✅
@@ -258,13 +270,131 @@ Catatan Fase 1: ✅ COMPLETE - ALL TESTS PASSING
   
 - Rencana selanjutnya (Fase 2):
   1) ✅ Stabilkan kontrak API (DONE)
-  2) Tambah /v1/validate endpoint (dry-run safety)
-  3) Observability: structured logs + metrics
-  4) Gemini integration + fallback ke OpenAI/Anthropic
-  5) Production deployment: Docker + Cloud Run/Railway
-  6) Apps Script UI integration + testing
+  2) ✅ Gemini integration + fallback ke OpenAI (DONE - Phase 2.1)
+  3) ✅ Response parser & YAML preview (DONE - Phase 2.1)
+  4) 📝 Session persistence (Redis/File) - Phase 2.2
+  5) 📝 Observability: structured logs + metrics - Phase 2.2
+  6) 📝 /v1/validate endpoint (dry-run safety) - Phase 2.3
+  7) 📝 Production deployment: Docker + Cloud Run/Railway - Phase 2.4
+  8) 📝 Apps Script UI integration + testing - Phase 3
 
-Fase 2: Kontrak API Stabil (YAML-first)
+Sub-Fase 2.1: LLM Abstraction Layer (12 jam) [⭐ PRIORITAS #1] ✅ COMPLETE
+├─ Files:
+│   ├─ agent/llm/__init__.py (~50 LOC) ✅
+│   ├─ agent/llm/gemini_client.py (~300 LOC) ✅
+│   ├─ agent/llm/openai_client.py (~237 LOC) ✅
+│   ├─ agent/llm/llm_orchestrator.py (~377 LOC) ✅
+│   ├─ agent/llm/response_parser.py (~340 LOC) ✅
+│   └─ agent/llm/prompt_templates.py (~447 LOC) ✅
+├─ Tasks:
+│   ├─ ✅ Gemini client (Flash + Pro) dengan auto-escalation
+│   ├─ ✅ OpenAI client (Mini + Standard) sebagai fallback
+│   ├─ ✅ LLM Orchestrator dengan fallback chain
+│   ├─ ✅ Complexity detection & auto-escalation
+│   ├─ ✅ Response parser (JSON → ActionPackage)
+│   ├─ ✅ YAML preview generation
+│   ├─ ✅ Prompt templates dengan few-shot examples
+│   ├─ ✅ Indonesian keyword translation
+│   └─ ✅ Integration dengan API routes
+├─ Test Results:
+│   ├─ test_gemini_client.py: 25/25 passing ✅
+│   ├─ test_llm_orchestrator.py: 47/47 passing ✅
+│   ├─ test_response_parser.py: 35/35 passing ✅
+│   └─ test_phase2_integration.py: 2/2 passing ✅
+├─ Coverage:
+│   ├─ gemini_client.py: 100% ✅
+│   ├─ openai_client.py: 100% ✅
+│   ├─ llm_orchestrator.py: 100% ✅
+│   └─ response_parser.py: 100% ✅
+└─ Deliverable: ✅ Production-ready LLM layer dengan multi-provider fallback
+
+Sub-Fase 2.2: Session Persistence (10 jam) [⭐ PRIORITAS #2] ✅ COMPLETE
+├─ Files:
+│   ├─ agent/api/session_manager.py (~450 LOC) ✅
+│   ├─ agent/api/storage/base_storage.py (~150 LOC) ✅
+│   ├─ agent/api/storage/memory_storage.py (~320 LOC) ✅
+│   ├─ agent/api/storage/file_storage.py (~380 LOC) ✅
+│   └─ agent/api/storage/redis_storage.py (~420 LOC) ✅
+├─ Tasks:
+│   ├─ ✅ SessionManager with CRUD operations (create, get, update, delete, list_sessions)
+│   ├─ ✅ TTL management & auto-cleanup (background cleanup loop)
+│   ├─ ✅ Concurrent session handling (asyncio.Lock for thread-safety)
+│   ├─ ✅ Redis storage backend (production with graceful fallback to memory)
+│   ├─ ✅ File-based storage (JSON persistence with aiofiles)
+│   ├─ ✅ In-memory storage (development/testing with metadata indexing)
+│   ├─ ✅ Idempotency key support (prevent duplicate requests)
+│   ├─ ✅ Status transition validation (pending → processing → completed/failed)
+│   └─ ✅ Metadata indexing for efficient querying (by userId, spreadsheetId, etc.)
+├─ Test Results:
+│   ├─ test_storage_memory.py: 17/17 passing ✅
+│   ├─ test_session_manager.py: 22/22 passing ✅
+│   └─ Total: 39/39 tests passing (100%) ✅
+├─ Integration:
+│   ├─ ✅ Updated main.py: SessionManager lifecycle management
+│   ├─ ✅ Updated routes.py: All endpoints using SessionManager
+│   ├─ ✅ Updated schemas.py: Added CANCELLED & TIMEOUT status
+│   └─ ✅ Updated requirements.txt: Added redis==5.0.1
+├─ Architecture Highlights:
+│   ├─ ✅ Abstract base class pattern for storage backends
+│   ├─ ✅ Factory pattern for creating managers with different backends
+│   ├─ ✅ Graceful degradation (Redis → InMemory fallback)
+│   ├─ ✅ Metadata indexing for efficient queries
+│   └─ ✅ Production-ready error handling & logging
+└─ Deliverable: ✅ Production-ready session persistence dengan 3 storage backends (Memory, File, Redis)
+
+Sub-Fase 2.3: Observability Layer (8 jam) ✅ COMPLETE
+├─ Files:
+│   ├─ agent/utils/logger.py (~310 LOC) ✅
+│   ├─ agent/utils/metrics.py (~480 LOC) ✅
+│   └─ agent/utils/tracer.py (~520 LOC) ✅
+├─ Tasks:
+│   ├─ ✅ Structured JSON logging with context propagation
+│   ├─ ✅ Metrics collection (Prometheus format: Counter, Gauge, Histogram, Summary)
+│   ├─ ✅ Distributed tracing with W3C Trace Context support
+│   └─ ✅ Request/session tracking via ContextVars
+├─ Test Results:
+│   ├─ test_logger.py: 26/26 passing ✅
+│   ├─ test_metrics.py: 32/32 passing ✅
+│   ├─ test_tracer.py: 46/46 passing ✅
+│   └─ Total: 104/104 tests passing (100%) ✅
+├─ Features Implemented:
+│   ├─ **Structured Logging:**
+│   │   • JSON-formatted logs for machine parsing
+│   │   • Context propagation (request_id, session_id, user_id, trace_id)
+│   │   • Thread-safe logging with contextvars
+│   │   • Automatic exception tracking with traceback
+│   │   • File and console output support
+│   ├─ **Prometheus Metrics:**
+│   │   • Counter: Monotonically increasing values (e.g., requests_total)
+│   │   • Gauge: Values that can go up/down (e.g., active_connections)
+│   │   • Histogram: Distribution with configurable buckets (e.g., request_duration)
+│   │   • Summary: Statistical distribution (count, sum)
+│   │   • Thread-safe metrics collection
+│   │   • Label support for multi-dimensional metrics
+│   │   • measure_time() context manager for duration tracking
+│   ├─ **Distributed Tracing:**
+│   │   • Span creation with hierarchical relationships
+│   │   • W3C Trace Context standard support (traceparent header)
+│   │   • Span attributes, events, and status tracking
+│   │   • Automatic span lifecycle management via context manager
+│   │   • Export to dict for integration with OpenTelemetry
+│   │   • Support for different span kinds (INTERNAL, SERVER, CLIENT, PRODUCER, CONSUMER)
+│   └─ **Integration:**
+│       • Updated agent/utils/__init__.py with conditional imports
+│       • Exports: get_logger, LogContext, set_request_context
+│       • Exports: get_metrics_collector, measure_time
+│       • Exports: get_tracer, SpanKind, SpanStatus
+├─ Code Quality:
+│   ├─ ✅ Modular design: ~300-500 LOC per module
+│   ├─ ✅ Type hints and comprehensive docstrings
+│   ├─ ✅ Thread-safe implementations
+│   ├─ ✅ No deprecated datetime APIs
+│   └─ ✅ 100% test coverage for all modules
+└─ Deliverable: ✅ Production-ready observability stack dengan structured logging, Prometheus metrics, dan distributed tracing
+
+---
+
+Fase 2: Kontrak API Stabil (YAML-first) ✅ COMPLETE (integrated in Phase 2.1)
 2.1 Versi & base path
 - Semua endpoint di bawah /v1
 

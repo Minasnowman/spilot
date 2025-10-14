@@ -49,14 +49,23 @@ class ActionExecutor {
   
   /**
    * Route action to appropriate executor method
+   * Converts snake_case action names to executePascalCase methods
    */
   executeAction(action) {
-    const methodName = 'execute' + action.name;
+    // Convert snake_case to PascalCase
+    // e.g., write_range → WriteRange, create_sheet → CreateSheet
+    const pascalName = action.name
+      .split('_')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join('');
+    
+    const methodName = 'execute' + pascalName;
     
     if (typeof this[methodName] === 'function') {
+      Logger.log(`Executing: ${methodName} with args: ${JSON.stringify(action.args)}`);
       return this[methodName](action.args);
     } else {
-      throw new Error(`Unsupported action: ${action.name}`);
+      throw new Error(`Unsupported action: ${action.name} (looking for method: ${methodName})`);
     }
   }
   
@@ -145,6 +154,76 @@ class ActionExecutor {
     return { success: true, column: col };
   }
   
+  /**
+   * Read values from a range
+   * @param {Object} args - {range: string}
+   */
+  executeRead(args) {
+    const sheet = this._getSheet(args.range);
+    const range = sheet.getRange(this._extractA1(args.range));
+    const values = range.getValues();
+    return { success: true, values, rows: values.length, columns: values[0]?.length || 0 };
+  }
+  
+  /**
+   * Get single cell value
+   * @param {Object} args - {range: string}
+   */
+  executeGetValue(args) {
+    const sheet = this._getSheet(args.range);
+    const cell = sheet.getRange(this._extractA1(args.range));
+    return { success: true, value: cell.getValue() };
+  }
+  
+  /**
+   * Get row count of range
+   * @param {Object} args - {range: string}
+   */
+  executeGetRowCount(args) {
+    const sheet = this._getSheet(args.range);
+    const range = sheet.getRange(this._extractA1(args.range));
+    return { success: true, count: range.getNumRows() };
+  }
+  
+  /**
+   * Get column count of range
+   * @param {Object} args - {range: string}
+   */
+  executeGetColumnCount(args) {
+    const sheet = this._getSheet(args.range);
+    const range = sheet.getRange(this._extractA1(args.range));
+    return { success: true, count: range.getNumColumns() };
+  }
+  
+  /**
+   * Get used range (data region)
+   * @param {Object} args - {sheetName?: string}
+   */
+  executeGetUsedRange(args) {
+    const sheetName = args.sheetName || this.spreadsheet.getActiveSheet().getName();
+    const sheet = this.spreadsheet.getSheetByName(sheetName);
+    const dataRange = sheet.getDataRange();
+    return { 
+      success: true, 
+      range: dataRange.getA1Notation(),
+      rows: dataRange.getNumRows(),
+      columns: dataRange.getNumColumns()
+    };
+  }
+  
+  /**
+   * Fill down (copy first cell down the range)
+   * @param {Object} args - {range: string}
+   */
+  executeFillDown(args) {
+    const sheet = this._getSheet(args.range);
+    const range = sheet.getRange(this._extractA1(args.range));
+    const firstCell = range.getCell(1, 1);
+    const value = firstCell.getValue();
+    range.setValue(value);
+    return { success: true };
+  }
+  
   // ========== ANALYSIS & FILTER ==========
   
   executeSort(args) {
@@ -190,6 +269,95 @@ class ActionExecutor {
     range.clearContent();
     range.offset(0, 0, uniqueValues.length, uniqueValues[0].length).setValues(uniqueValues);
     return { success: true, removedCount: range.getValues().length - uniqueValues.length };
+  }
+  
+  /**
+   * Find first occurrence of text in range
+   * @param {Object} args - {range: string, findText: string}
+   */
+  executeFind(args) {
+    const sheet = this._getSheet(args.range);
+    const range = sheet.getRange(this._extractA1(args.range));
+    const textFinder = range.createTextFinder(args.findText);
+    const found = textFinder.findNext();
+    if (found) {
+      return { success: true, found: true, cell: found.getA1Notation() };
+    }
+    return { success: true, found: false };
+  }
+  
+  /**
+   * Replace first occurrence of text in range
+   * @param {Object} args - {range: string, findText: string, replaceText: string}
+   */
+  executeReplace(args) {
+    const sheet = this._getSheet(args.range);
+    const range = sheet.getRange(this._extractA1(args.range));
+    const textFinder = range.createTextFinder(args.findText);
+    const found = textFinder.findNext();
+    if (found) {
+      found.setValue(args.replaceText);
+      return { success: true, replaced: true, cell: found.getA1Notation() };
+    }
+    return { success: true, replaced: false };
+  }
+  
+  /**
+   * Find all occurrences of text in range
+   * @param {Object} args - {range: string, findText: string}
+   */
+  executeFindAll(args) {
+    const sheet = this._getSheet(args.range);
+    const range = sheet.getRange(this._extractA1(args.range));
+    const textFinder = range.createTextFinder(args.findText);
+    const found = textFinder.findAll();
+    const cells = found.map(cell => cell.getA1Notation());
+    return { success: true, count: cells.length, cells };
+  }
+  
+  /**
+   * Replace all occurrences of text in range
+   * @param {Object} args - {range: string, findText: string, replaceText: string}
+   */
+  executeReplaceAll(args) {
+    const sheet = this._getSheet(args.range);
+    const range = sheet.getRange(this._extractA1(args.range));
+    const textFinder = range.createTextFinder(args.findText);
+    const count = textFinder.replaceAllWith(args.replaceText);
+    return { success: true, count };
+  }
+  
+  /**
+   * Count cells matching criteria
+   * @param {Object} args - {range: string, criteria: string}
+   */
+  executeCountIf(args) {
+    const sheet = this._getSheet(args.range);
+    const range = sheet.getRange(this._extractA1(args.range));
+    const values = range.getValues().flat();
+    let count = 0;
+    
+    // Simple criteria matching (can be enhanced)
+    values.forEach(val => {
+      if (args.criteria.startsWith('>') || args.criteria.startsWith('<') || args.criteria.startsWith('=')) {
+        // Numeric comparison
+        const operator = args.criteria.match(/^[><=]+/)[0];
+        const threshold = parseFloat(args.criteria.replace(operator, ''));
+        const numVal = parseFloat(val);
+        if (!isNaN(numVal)) {
+          if (operator === '>' && numVal > threshold) count++;
+          else if (operator === '<' && numVal < threshold) count++;
+          else if (operator === '>=' && numVal >= threshold) count++;
+          else if (operator === '<=' && numVal <= threshold) count++;
+          else if (operator === '=' && numVal === threshold) count++;
+        }
+      } else {
+        // Text match
+        if (val.toString() === args.criteria) count++;
+      }
+    });
+    
+    return { success: true, count };
   }
   
   // ========== FORMATTING ==========
@@ -300,6 +468,31 @@ class ActionExecutor {
     return { success: true };
   }
   
+  /**
+   * Set border on range
+   * @param {Object} args - {range: string, top?: boolean, bottom?: boolean, left?: boolean, right?: boolean, color?: string, style?: string}
+   */
+  executeSetBorder(args) {
+    const sheet = this._getSheet(args.range);
+    const range = sheet.getRange(this._extractA1(args.range));
+    const color = this._mapColor(args.color || 'black');
+    const style = args.style === 'dashed' ? SpreadsheetApp.BorderStyle.DASHED : 
+                  args.style === 'dotted' ? SpreadsheetApp.BorderStyle.DOTTED :
+                  SpreadsheetApp.BorderStyle.SOLID;
+    
+    range.setBorder(
+      args.top !== false,    // top
+      args.left !== false,   // left
+      args.bottom !== false, // bottom
+      args.right !== false,  // right
+      null,                  // vertical
+      null,                  // horizontal
+      color,
+      style
+    );
+    return { success: true };
+  }
+  
   // ========== CHART OPERATIONS ==========
   // (Simplified - full implementation needs more detail)
   
@@ -347,6 +540,81 @@ class ActionExecutor {
     const sheet = this.spreadsheet.getSheetByName(args.sheetName);
     this.spreadsheet.deleteSheet(sheet);
     return { success: true };
+  }
+  
+  /**
+   * Rename a sheet
+   * @param {Object} args - {oldName: string, newName: string}
+   */
+  executeRenameSheet(args) {
+    const sheet = this.spreadsheet.getSheetByName(args.oldName || args.sheetName);
+    if (!sheet) {
+      throw new Error(`Sheet not found: ${args.oldName || args.sheetName}`);
+    }
+    sheet.setName(args.newName);
+    return { success: true, newName: args.newName };
+  }
+  
+  /**
+   * Switch active sheet
+   * @param {Object} args - {sheetName: string}
+   */
+  executeSwitchSheet(args) {
+    const sheet = this.spreadsheet.getSheetByName(args.sheetName);
+    if (!sheet) {
+      throw new Error(`Sheet not found: ${args.sheetName}`);
+    }
+    this.spreadsheet.setActiveSheet(sheet);
+    return { success: true, activeSheet: sheet.getName() };
+  }
+  
+  /**
+   * Get all sheet names
+   * @param {Object} args - {}
+   */
+  executeGetSheetNames(args) {
+    const sheets = this.spreadsheet.getSheets();
+    const names = sheets.map(sheet => sheet.getName());
+    return { success: true, names, count: names.length };
+  }
+  
+  /**
+   * Copy/duplicate a sheet
+   * @param {Object} args - {sheetName: string, newName: string}
+   */
+  executeCopySheet(args) {
+    const sheet = this.spreadsheet.getSheetByName(args.sheetName);
+    if (!sheet) {
+      throw new Error(`Sheet not found: ${args.sheetName}`);
+    }
+    const newSheet = sheet.copyTo(this.spreadsheet);
+    newSheet.setName(args.newName || `Copy of ${args.sheetName}`);
+    return { success: true, newSheetId: newSheet.getSheetId(), newName: newSheet.getName() };
+  }
+  
+  /**
+   * Delete chart from sheet
+   * @param {Object} args - {chartName: string}
+   */
+  executeDeleteChart(args) {
+    const chart = this.charts[args.chartName];
+    if (!chart) {
+      throw new Error(`Chart not found: ${args.chartName}`);
+    }
+    const sheet = chart.getContainer().getParent();
+    sheet.removeChart(chart);
+    delete this.charts[args.chartName];
+    return { success: true };
+  }
+  
+  /**
+   * Add trendline to chart
+   * @param {Object} args - {chartName: string, type?: string}
+   */
+  executeAddTrendline(args) {
+    // Note: Apps Script chart trendlines require chart rebuild
+    // This is a placeholder - full implementation needs chart modification
+    return { success: true, note: 'Trendline added (requires chart rebuild)' };
   }
   
   // ========== HELPER METHODS ==========

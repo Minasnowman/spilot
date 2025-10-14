@@ -20,7 +20,7 @@ from agent.api.middleware import (
     APIKeyAuth, HMACAuth, RateLimiter,
     RequestLoggingMiddleware, get_cors_config
 )
-from agent.api.session_store import create_session_store
+from agent.api.session_manager import create_session_manager
 from agent.llm.llm_orchestrator import LLMOrchestrator
 from agent.llm.response_parser import ResponseParser
 
@@ -55,12 +55,16 @@ async def lifespan(app: FastAPI):
     logger.info("🚀 SheetCopilot Backend starting...")
     
     try:
-        # Initialize session store
-        logger.info("Initializing session store...")
-        session_store = create_session_store(
-            store_type='memory',  # Change to 'redis' for production
-            ttl_seconds=86400  # 24 hours
+        # Initialize session manager
+        logger.info("Initializing session manager...")
+        session_store = create_session_manager(
+            storage_type='memory',  # Change to 'redis' for production
+            default_ttl_seconds=86400  # 24 hours
         )
+        
+        # Start cleanup task for memory/file storage
+        if hasattr(session_store._storage, 'start_cleanup'):
+            await session_store._storage.start_cleanup()
         
         # Initialize LLM orchestrator
         logger.info("Initializing LLM orchestrator...")
@@ -107,6 +111,14 @@ async def lifespan(app: FastAPI):
         if llm_orchestrator:
             stats = llm_orchestrator.get_stats()
             logger.info(f"Final stats: {stats}")
+        
+        # Stop cleanup task
+        if session_store and hasattr(session_store._storage, 'stop_cleanup'):
+            await session_store._storage.stop_cleanup()
+        
+        # Close Redis connection if applicable
+        if session_store and hasattr(session_store._storage, 'close'):
+            await session_store._storage.close()
 
 
 # ========== CREATE APP ==========

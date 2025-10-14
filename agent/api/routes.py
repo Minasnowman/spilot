@@ -14,7 +14,7 @@ from .schemas import (
     SessionResponse, RespondRequest,
     HealthResponse, SessionStatus
 )
-from .session_store import BaseSessionStore
+from .session_manager import SessionManager
 from ..llm.llm_orchestrator import LLMOrchestrator
 from ..llm.response_parser import ResponseParser
 
@@ -24,15 +24,15 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/v1", tags=["SheetCopilot API"])
 
 # Global instances (will be injected by main.py)
-session_store: Optional[BaseSessionStore] = None
+session_manager: Optional[SessionManager] = None
 llm_orchestrator: Optional[LLMOrchestrator] = None
 response_parser: Optional[ResponseParser] = None
 
 
-def init_router_dependencies(store, orchestrator, parser):
+def init_router_dependencies(manager, orchestrator, parser):
     """Initialize router dependencies"""
-    global session_store, llm_orchestrator, response_parser
-    session_store = store
+    global session_manager, llm_orchestrator, response_parser
+    session_manager = manager
     llm_orchestrator = orchestrator
     response_parser = parser
 
@@ -56,22 +56,11 @@ async def create_plan(
     Returns session ID untuk polling via GET /v1/sessions/{id}
     """
     try:
-        # Check idempotency
-        if idempotency_key:
-            existing = await session_store.get_session_by_idempotency_key(idempotency_key)
-            if existing:
-                logger.info(f"Idempotency hit: {existing['sessionId']}")
-                return PlanResponse(
-                    sessionId=existing['sessionId'],
-                    status=SessionStatus(existing['status']),
-                    message="Session already exists (idempotent)",
-                    estimatedProcessingTime=None
-                )
-        
-        # Create session
-        session_id = await session_store.create_session(
-            request_data=request.model_dump(),
-            idempotency_key=idempotency_key
+        # Create session (idempotency handled by SessionManager)
+        session_id = await session_manager.create_session(
+            data=request.model_dump(),
+            idempotency_key=idempotency_key,
+            ttl_seconds=None  # Use default
         )
         
         # Start background planning task
@@ -104,7 +93,7 @@ async def _process_planning(session_id: str, request: PlanRequest):
     """
     try:
         # Update status ke processing
-        await session_store.update_session(session_id, {
+        await session_manager.update_session(session_id, {
             'status': 'processing',
             'message': 'LLM planning in progress...'
         })
@@ -127,7 +116,7 @@ async def _process_planning(session_id: str, request: PlanRequest):
             yaml_preview = response_parser.generate_yaml_preview(result['actions'])
             
             # Update session dengan actions
-            await session_store.update_session(session_id, {
+            await session_manager.update_session(session_id, {
                 'status': 'completed',
                 'actions': result['actions'],
                 'yamlPreview': yaml_preview,
@@ -140,7 +129,7 @@ async def _process_planning(session_id: str, request: PlanRequest):
             
         elif result['status'] == 'needs_clarification':
             # Update session dengan clarification
-            await session_store.update_session(session_id, {
+            await session_manager.update_session(session_id, {
                 'status': 'needs_clarification',
                 'clarification': result['clarification']
             })
@@ -149,7 +138,7 @@ async def _process_planning(session_id: str, request: PlanRequest):
             
         elif result['status'] == 'failed':
             # Update session dengan error
-            await session_store.update_session(session_id, {
+            await session_manager.update_session(session_id, {
                 'status': 'failed',
                 'error': result['error']
             })
@@ -158,7 +147,7 @@ async def _process_planning(session_id: str, request: PlanRequest):
             
     except Exception as e:
         logger.error(f"Planning task error for {session_id}: {e}")
-        await session_store.update_session(session_id, {
+        await session_manager.update_session(session_id, {
             'status': 'failed',
             'error': {
                 'code': 'PROCESSING_ERROR',
@@ -186,7 +175,7 @@ async def get_session(session_id: str):
     - **error**: Error info (jika failed)
     """
     try:
-        session = await session_store.get_session(session_id)
+        session = await session_manager.get_session(session_id)
         
         if not session:
             raise HTTPException(
@@ -245,7 +234,7 @@ async def respond_clarification(request: RespondRequest):
     """
     try:
         # Get original session
-        session = await session_store.get_session(request.sessionId)
+        session = await session_manager.get_session(request.sessionId)
         
         if not session:
             raise HTTPException(
@@ -260,7 +249,7 @@ async def respond_clarification(request: RespondRequest):
             )
         
         # Create new session dengan conversation history
-        original_request = session['request']
+        original_request = session.get('request', session)
         conversation_history = session.get('conversation_history', [])
         conversation_history.append({
             'role': 'assistant',
@@ -272,12 +261,12 @@ async def respond_clarification(request: RespondRequest):
         })
         
         # Create new session
-        new_session_id = await session_store.create_session(
-            request_data=original_request
+        new_session_id = await session_manager.create_session(
+            data=original_request
         )
         
         # Update dengan conversation history
-        await session_store.update_session(new_session_id, {
+        await session_manager.update_session(new_session_id, {
             'conversation_history': conversation_history,
             'parent_session_id': request.sessionId
         })
@@ -332,7 +321,7 @@ async def health_check():
         components = {
             'llm_primary': llm_orchestrator is not None and llm_orchestrator.gemini_client and llm_orchestrator.gemini_client.enabled,
             'llm_fallback': llm_orchestrator is not None and llm_orchestrator.openai_client and llm_orchestrator.openai_client.enabled,
-            'session_store': session_store is not None
+            'session_manager': session_manager is not None
         }
         
         # Determine overall status

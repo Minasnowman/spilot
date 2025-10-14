@@ -31,9 +31,9 @@ python-dotenv==1.0.0
 # ========== LOGGING & MONITORING ==========
 structlog==24.1.0
 
-# ========== RATE LIMITING & CACHING (OPTIONAL) ==========
-# redis==5.0.1
-# aioredis==2.0.1
+# ========== STORAGE BACKENDS ==========
+# Redis for production session storage (optional)
+redis==5.0.1
 
 # ========== SECURITY ==========
 cryptography==42.0.0

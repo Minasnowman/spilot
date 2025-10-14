@@ -1,6 +1,24 @@
 from .ChatGPT import ChatGPT
 from .StateMachine import StateMachine
-from .compare_sheets import compare_workbooks
+
+# Conditional import for Windows-only modules
+import sys
+if sys.platform == 'win32':
+    try:
+        from .compare_sheets import compare_workbooks
+    except ImportError:
+        compare_workbooks = None
+else:
+    compare_workbooks = None
+
+# Import observability modules
+try:
+    from .logger import get_logger, LogContext, set_request_context
+    from .metrics import get_metrics_collector, measure_time
+    from .tracer import get_tracer, SpanKind, SpanStatus
+except ImportError:
+    # Gracefully handle if observability modules are not available
+    pass
 
 action2API = {
     "Update cell value": "Write",

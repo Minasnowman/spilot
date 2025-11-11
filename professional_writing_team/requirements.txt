@@ -1,0 +1,18 @@
+# Core dependencies
+google-generativeai>=0.3.0
+
+# RAG capabilities
+ag2[rag]>=0.9.0
+
+# Environment management
+python-dotenv>=1.0.0
+
+# Data validation
+pydantic>=2.0.0
+
+# Utilities
+typing-extensions>=4.8.0
+
+# Testing
+pytest>=7.4.0
+pytest-cov>=4.1.0

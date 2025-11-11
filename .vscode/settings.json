@@ -6,6 +6,25 @@
                 "-y",
                 "@upstash/context7-mcp@latest"
             ]
+        },
+        "sequential thinking": {
+            "command": "npx",
+            "args": [
+                "-y",
+                "@modelcontextprotocol/server-sequential-thinking"
+            ]
+        },
+        "puppeteer": {
+            "command": "docker",
+            "args": [
+                "run",
+                "-i",
+                "--rm",
+                "--init",
+                "-e",
+                "DOCKER_CONTAINER=true",
+                "mcp/puppeteer"
+            ]
         }
     }
 }

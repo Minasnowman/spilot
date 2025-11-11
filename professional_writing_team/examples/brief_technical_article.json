@@ -1,0 +1,13 @@
+{
+  "topic": "Understanding Multi-Agent Systems with AG2",
+  "target_audience": "Software developers and AI engineers",
+  "tone": "technical and informative",
+  "length": 1200,
+  "requirements": [
+    "Explain what multi-agent systems are",
+    "Introduce AG2 framework and its key features",
+    "Provide code examples of agent creation",
+    "Discuss use cases and benefits",
+    "Include best practices for implementation"
+  ]
+}
